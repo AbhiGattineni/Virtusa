@@ -1,0 +1,122 @@
+[
+  {
+    "id": "policy-001",
+    "title": "Refund Policy",
+    "category": "billing",
+    "tags": ["refund", "money-back", "cancellation", "chargeback"],
+    "summary": "30-day money-back guarantee on first annual subscription only.",
+    "content": "NovaDesk offers a 30-day money-back guarantee for first-time annual Pro or Business subscriptions purchased directly through our website. Monthly subscriptions are not eligible for partial-month refunds. Refund requests must be submitted within 30 days of the initial charge via support ticket with workspace ID and reason. Refunds are processed to the original payment method within 5–10 business days. Chargebacks filed without contacting support first may result in account suspension pending investigation.",
+    "effective_date": "2025-01-01",
+    "source": "synthetic"
+  },
+  {
+    "id": "policy-002",
+    "title": "Subscription Cancellation",
+    "category": "billing",
+    "tags": ["cancel", "subscription", "renewal", "auto-renew"],
+    "summary": "Cancel anytime; access continues until period end.",
+    "content": "You may cancel auto-renewal at any time under Settings → Billing → Cancel subscription. Cancellation stops future charges; you retain paid features until the end of the current billing period. No refund for unused time on monthly plans except as covered by the refund policy. After expiration, the workspace moves to Free tier limits; excess data may become read-only.",
+    "effective_date": "2025-01-01",
+    "source": "synthetic"
+  },
+  {
+    "id": "policy-003",
+    "title": "Service Level Agreement (SLA)",
+    "category": "support",
+    "tags": ["sla", "uptime", "availability", "business"],
+    "summary": "99.9% monthly uptime commitment for Business plan.",
+    "content": "Business plan customers receive a 99.9% monthly uptime SLA for the NovaDesk web application and API, excluding scheduled maintenance (announced 48 hours in advance, max 4 hours/month) and force majeure. If uptime falls below 99.9%, eligible customers may request service credits equal to 10% of monthly fees per 0.1% below threshold, capped at 30% of that month's fee. Credits must be requested within 30 days of the incident month via support.",
+    "effective_date": "2025-01-01",
+    "source": "synthetic"
+  },
+  {
+    "id": "policy-004",
+    "title": "Data Retention and Deletion",
+    "category": "privacy",
+    "tags": ["gdpr", "retention", "deletion", "data"],
+    "summary": "14-day grace on deletion; backups purged within 90 days.",
+    "content": "Upon account or workspace deletion request, production data enters a 14-day grace period during which the owner may cancel deletion. After grace, personal data is removed from active systems within 30 days and from encrypted backups within 90 days. Legal holds may extend retention where required. Export your data before deletion; post-deletion recovery is not available.",
+    "effective_date": "2025-01-01",
+    "source": "synthetic"
+  },
+  {
+    "id": "policy-005",
+    "title": "Privacy and PII Handling",
+    "category": "privacy",
+    "tags": ["privacy", "pii", "gdpr", "ccpa", "dpa"],
+    "summary": "GDPR/CCPA aligned; DPA available for Business customers.",
+    "content": "NovaDesk processes account email, name, usage logs, and customer-provided project content as a processor. We do not sell personal data. EU/UK customers may request access, correction, or erasure via privacy@novadesk.example. Business customers may execute our standard Data Processing Agreement (DPA). Subprocessors are listed at novadesk.example/legal/subprocessors.",
+    "effective_date": "2025-01-01",
+    "source": "synthetic"
+  },
+  {
+    "id": "policy-006",
+    "title": "Acceptable Use Policy",
+    "category": "security",
+    "tags": ["aup", "abuse", "spam", "prohibited"],
+    "summary": "Prohibits abuse, malware distribution, and illegal content.",
+    "content": "Users must not use NovaDesk to distribute malware, send unsolicited bulk messages, harass others, or store illegal content. Automated scraping of the UI beyond documented API limits is prohibited. We may suspend accounts without refund for severe violations after notice when practicable. Appeal suspensions within 14 days via support.",
+    "effective_date": "2025-01-01",
+    "source": "synthetic"
+  },
+  {
+    "id": "policy-007",
+    "title": "Security Incident Response",
+    "category": "security",
+    "tags": ["breach", "incident", "security", "notification"],
+    "summary": "Customer notification within 72 hours for confirmed breaches affecting their data.",
+    "content": "NovaDesk maintains a documented incident response plan. For confirmed breaches affecting customer workspace data, we notify Workspace Owners within 72 hours with impact summary and remediation steps. Report suspected vulnerabilities to security@novadesk.example; we support coordinated disclosure and do not pursue legal action for good-faith research.",
+    "effective_date": "2025-01-01",
+    "source": "synthetic"
+  },
+  {
+    "id": "policy-008",
+    "title": "Enterprise and PO Billing",
+    "category": "billing",
+    "tags": ["enterprise", "po", "invoice", "net-30"],
+    "summary": "Annual contracts and NET-30 available for 50+ seats.",
+    "content": "Organizations with 50 or more seats may request annual invoicing with NET-30 payment terms subject to credit review. Purchase orders must reference the quote ID. Late payments accrue 1.5% monthly interest after 15 days past due. Custom MSAs are available for contracts over $50,000 ARR through sales.",
+    "effective_date": "2025-01-01",
+    "source": "synthetic"
+  },
+  {
+    "id": "policy-009",
+    "title": "Beta and Early Access Features",
+    "category": "product",
+    "tags": ["beta", "experimental", "warranty"],
+    "summary": "Beta features provided as-is without SLA coverage.",
+    "content": "Features labeled Beta or Early Access are provided as-is, may change or be discontinued without notice, and are excluded from SLA uptime calculations. Do not use Beta features for sole critical workflows without a fallback. Feedback may be used to improve the product without compensation.",
+    "effective_date": "2025-01-01",
+    "source": "synthetic"
+  },
+  {
+    "id": "policy-010",
+    "title": "Support Escalation",
+    "category": "support",
+    "tags": ["escalation", "priority", "severe", "outage"],
+    "summary": "Business customers can escalate P1 issues by phone.",
+    "content": "Priority 1 (P1): complete inability to access the service for all users in a paid workspace. Business plan: use in-app 'Escalate' or call the priority line on your account page; target acknowledgment within 2 business hours. P2: major feature broken for many users—8 business hour target. P3: general questions—standard queue per plan.",
+    "effective_date": "2025-01-01",
+    "source": "synthetic"
+  },
+  {
+    "id": "policy-011",
+    "title": "AI-Assisted Support Disclosure",
+    "category": "governance",
+    "tags": ["ai", "responsible-ai", "human-in-the-loop", "disclosure"],
+    "summary": "AI drafts require agent approval; customers are not told drafts are unsent AI.",
+    "content": "Internal AI tools may suggest reply drafts to support agents. No AI-generated text is sent to customers without human review, edit, and explicit approval. Agents must verify policy citations against this knowledge base. If retrieval confidence is low, agents must not rely on the draft and should use standard macros or escalate. Approved responses are logged for audit.",
+    "effective_date": "2025-06-01",
+    "source": "synthetic"
+  },
+  {
+    "id": "policy-012",
+    "title": "Seat Licensing and True-Up",
+    "category": "billing",
+    "tags": ["seats", "true-up", "overages", "license"],
+    "summary": "Annual Business plans true-up active seats quarterly.",
+    "content": "Annual Business subscriptions bill for committed seat minimums. Each quarter we true-up if active members exceed committed seats; overage seats are charged at the contracted per-seat rate prorated for the remainder of the term. Reducing committed seats takes effect at renewal. Daily active seat reports are available to Billing Admins.",
+    "effective_date": "2025-01-01",
+    "source": "synthetic"
+  }
+]
