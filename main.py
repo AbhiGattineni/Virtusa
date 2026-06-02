@@ -9,6 +9,7 @@ from pathlib import Path
 
 DATA_DIR = Path(__file__).parent / "data"
 QUERIES_FILE = DATA_DIR / "queries.json"
+DRAFTS_FILE = DATA_DIR / "drafts.json"
 
 app = FastAPI()
 
@@ -38,6 +39,18 @@ def save_queries(queries: list[dict])-> None:
     with QUERIES_FILE.open("w", encoding="utf-8") as f:
         json.dump(queries, f, indent=2)
 
+def load_drafts() -> list[dict]:
+    if not DRAFTS_FILE.exists():
+        return []
+    text = DRAFTS_FILE.read_text(encoding="utf-8").strip()
+    if not text:
+        return []
+    return json.loads(text)
+def save_drafts(drafts: list[dict]) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with DRAFTS_FILE.open("w", encoding="utf-8") as f:
+        json.dump(drafts, f, indent=2)
+
 @app.get("/")
 def read_root():
     return {"Hello": "World"}
@@ -61,6 +74,18 @@ def submit_query(data: Query):
     queries = load_queries()
     queries.append(record)
     save_queries(queries)
+
+    drafts = load_drafts()
+    drafts.append({
+        "id": str(uuid.uuid4()),
+        "query_id": record["id"],
+        "ai_draft": "LLM IS NOT INITIATED YET",
+        "source_ref": "LLM IS NOT INITIATED YET",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+
+    save_drafts(drafts)
+
     return JSONResponse(
             status_code=200,
             content=record,
@@ -100,7 +125,7 @@ def approve_query(id: str):
     )
 
 @app.post("/api/query/{id}/reject")
-def approve_query(id: str):
+def reject_query(id: str):
     queries = load_queries()
     data = {}
 
@@ -137,8 +162,20 @@ def edit_query(id: str, body: EditQuery):
     for draft in drafts:
         if draft.get("query_id") == id:
             draft["final_draft"] = body.edited_query_text
+            draft["updated_at"] = datetime.now(timezone.utc).isoformat()
+            break
     
     save_drafts(drafts)
+    queries = load_queries()
+
+    for query in queries:
+        if query.get("id") == id:
+            query["status"] = Status.edited.value
+            data = query
+            break
+
+    save_queries(queries)
+    
     return JSONResponse(
             status_code=200,
             content={"message": "Query updated successful"}
