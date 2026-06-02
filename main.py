@@ -10,6 +10,7 @@ from pathlib import Path
 DATA_DIR = Path(__file__).parent / "data"
 QUERIES_FILE = DATA_DIR / "queries.json"
 DRAFTS_FILE = DATA_DIR / "drafts.json"
+AUDIT_FILE = DATA_DIR / "audit_logs.json"
 
 app = FastAPI()
 
@@ -23,7 +24,7 @@ class Query(BaseModel):
     customer_name: str
     query_text: str
 
-class EditQuery(BaseModel):
+class EditLlmResponse(BaseModel):
     edited_query_text: str
 
 def load_queries() -> list[dict]:
@@ -46,14 +47,44 @@ def load_drafts() -> list[dict]:
     if not text:
         return []
     return json.loads(text)
+
 def save_drafts(drafts: list[dict]) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     with DRAFTS_FILE.open("w", encoding="utf-8") as f:
         json.dump(drafts, f, indent=2)
 
-@app.get("/")
-def read_root():
-    return {"Hello": "World"}
+def load_audit_logs() -> list[dict]:
+    if not AUDIT_FILE.exists():
+        return []
+    text = AUDIT_FILE.read_text(encoding="utf-8").strip()
+    if not text:
+        return []
+    return json.loads(text)
+
+def save_audit_logs(audit_logs: list[dict]) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with AUDIT_FILE.open("w", encoding="utf-8") as f:
+        json.dump(audit_logs, f, indent=2)
+
+def add_audit_log(
+    query_id: str,
+    status: str,
+    original_draft,
+    final_draft,
+) -> dict:
+    audit_log = {
+        "id": str(uuid.uuid4()),
+        "query_id": query_id,
+        "status": status,
+        "original_draft": original_draft,
+        "final_draft": final_draft,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    audit_logs = load_audit_logs()
+    audit_logs.append(audit_log)
+    save_audit_logs(audit_logs)
+    return audit_log
+
 
 @app.post("/api/query/submit")
 def submit_query(data: Query):
@@ -86,6 +117,13 @@ def submit_query(data: Query):
 
     save_drafts(drafts)
 
+    add_audit_log(
+        query_id=record["id"],
+        status=Status.pending.value,
+        original_draft= "LLM IS NOT INITIATED YET",
+        final_draft= "LLM IS NOT INITIATED YET"
+    )
+
     return JSONResponse(
             status_code=200,
             content=record,
@@ -109,6 +147,13 @@ def approve_query(id: str):
         if query.get("id") == id:
             query["status"] = Status.approved.value
             data = query
+
+            add_audit_log(
+                query_id=query["id"],
+                status=Status.approved.value,
+                original_draft= "LLM IS NOT INITIATED YET",
+                final_draft= "LLM IS NOT INITIATED YET"
+            )
             break
     
     if not data:
@@ -133,6 +178,13 @@ def reject_query(id: str):
         if query.get("id") == id:
             query["status"] = Status.rejected.value
             data = query
+
+            add_audit_log(
+                query_id=query["id"],
+                status=Status.rejected.value,
+                original_draft= "LLM IS NOT INITIATED YET",
+                final_draft= "LLM IS NOT INITIATED YET"
+            )
             break
     
     if not data:
@@ -149,7 +201,7 @@ def reject_query(id: str):
     )
 
 @app.put("/api/query/{id}/edit")
-def edit_query(id: str, body: EditQuery):
+def edit_query(id: str, body: EditLlmResponse):
 
     if not body.edited_query_text:
         return JSONResponse(
@@ -172,12 +224,28 @@ def edit_query(id: str, body: EditQuery):
         if query.get("id") == id:
             query["status"] = Status.edited.value
             data = query
+
+            add_audit_log(
+                query_id=query["id"],
+                status=Status.edited.value,
+                original_draft= "LLM IS NOT INITIATED YET",
+                final_draft= body.edited_query_text
+            )
             break
 
     save_queries(queries)
-    
+
     return JSONResponse(
             status_code=200,
             content={"message": "Query updated successful"}
         )
+
+@app.get("/api/audit/log")
+def get_logs():
+    audit_logs = load_audit_logs()
+
+    return JSONResponse(
+        status_code=200,
+        content=audit_logs
+    )
 
