@@ -2,6 +2,9 @@ import json
 from pathlib import Path
 
 KB_DIR = Path(__file__).resolve().parent.parent / "knowledge_base"
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+QUERIES_FILE = DATA_DIR / "queries.json"
+DRAFTS_FILE = DATA_DIR / "drafts.json"
 
 FILE_TEXT = {
     "faqs.json": lambda item: f"{item['question']} {item['answer']}",
@@ -11,6 +14,43 @@ FILE_TEXT = {
         f"{item['customer_query']} {item['approved_response']}"
     ),
 }
+
+
+def _read_json_list(path: Path) -> list:
+    if not path.exists():
+        return []
+    text = path.read_text(encoding="utf-8").strip()
+    if not text:
+        return []
+    return json.loads(text)
+
+
+def _load_approved_tickets() -> list[dict]:
+    """Agent-approved queries from runtime data (queries + drafts)."""
+    queries = _read_json_list(QUERIES_FILE)
+    drafts = _read_json_list(DRAFTS_FILE)
+    draft_by_query = {draft["query_id"]: draft for draft in drafts}
+
+    documents = []
+    for query in queries:
+        if query.get("status") != "approved":
+            continue
+        draft = draft_by_query.get(query["id"])
+        if not draft:
+            continue
+        approved_response = (draft.get("final_draft") or draft.get("ai_draft") or "").strip()
+        if not approved_response:
+            continue
+        customer_query = query.get("query_text", "")
+        documents.append(
+            {
+                "id": f"ticket-{query['id']}",
+                "file": "approved_tickets",
+                "text": f"{customer_query} {approved_response}".lower(),
+                "tags": [tag.lower() for tag in query.get("tags", [])],
+            }
+        )
+    return documents
 
 
 def _load_documents() -> list[dict]:
@@ -28,6 +68,7 @@ def _load_documents() -> list[dict]:
                     "tags": [tag.lower() for tag in item.get("tags", [])],
                 }
             )
+    documents.extend(_load_approved_tickets())
     return documents
 
 
