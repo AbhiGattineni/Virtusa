@@ -37,3 +37,15 @@ export async function editQueryDraft(
   );
   return data;
 }
+
+export async function approveQuery(queryId: string): Promise<SupportQuery> {
+  const { data } = await api.post<SupportQuery>(
+    `/api/query/${queryId}/approved`,
+  );
+  return data;
+}
+
+export async function rejectQuery(queryId: string): Promise<SupportQuery> {
+  const { data } = await api.post<SupportQuery>(`/api/query/${queryId}/reject`);
+  return data;
+}

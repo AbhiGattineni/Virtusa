@@ -19,7 +19,12 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { editQueryDraft, submitQuery } from "../api/queries";
+import {
+  approveQuery,
+  editQueryDraft,
+  rejectQuery,
+  submitQuery,
+} from "../api/queries";
 import LoadingDots from "../components/LoadingDots";
 import TablePaginationBar from "../components/TablePaginationBar";
 import { useQueries } from "../hooks/useQueries";
@@ -62,6 +67,7 @@ export default function QueryTracking() {
   const [queryText, setQueryText] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [queryPage, setQueryPage] = useState(0);
   const [queryRowsPerPage, setQueryRowsPerPage] = useState(5);
 
@@ -101,6 +107,38 @@ export default function QueryTracking() {
     },
   });
 
+  const invalidateQueryData = (queryId: string) => {
+    queryClient.invalidateQueries({ queryKey: ["queries"] });
+    queryClient.invalidateQueries({ queryKey: ["draft", queryId] });
+    queryClient.invalidateQueries({ queryKey: ["auditLogs"] });
+  };
+
+  const approveMutation = useMutation({
+    mutationFn: approveQuery,
+    onSuccess: (_data, queryId) => {
+      invalidateQueryData(queryId);
+      setActionError(null);
+    },
+    onError: (err) => {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to approve query",
+      );
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: rejectQuery,
+    onSuccess: (_data, queryId) => {
+      invalidateQueryData(queryId);
+      setActionError(null);
+    },
+    onError: (err) => {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to reject query",
+      );
+    },
+  });
+
   const editMutation = useMutation({
     mutationFn: ({
       queryId,
@@ -110,9 +148,7 @@ export default function QueryTracking() {
       editedText: string;
     }) => editQueryDraft(queryId, { edited_query_text: editedText }),
     onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["queries"] });
-      queryClient.invalidateQueries({ queryKey: ["draft", variables.queryId] });
-      queryClient.invalidateQueries({ queryKey: ["auditLogs"] });
+      invalidateQueryData(variables.queryId);
       setEditMode(false);
       setEditError(null);
     },
@@ -140,7 +176,13 @@ export default function QueryTracking() {
 
   const handleSelect = (id: string) => {
     setSelectedQueryId(id);
+    setActionError(null);
   };
+
+  const isFinalized =
+    selected?.status === "approved" || selected?.status === "rejected";
+
+  const actionPending = approveMutation.isPending || rejectMutation.isPending;
 
   const handleEdit = () => {
     setEditError(null);
@@ -166,7 +208,25 @@ export default function QueryTracking() {
   };
 
   const actionsDisabled =
-    !selected || editMode || draftLoading || draftError || !draft;
+    !selected ||
+    editMode ||
+    draftLoading ||
+    draftError ||
+    !draft ||
+    isFinalized ||
+    actionPending;
+
+  const handleAccept = () => {
+    if (!activeId || actionsDisabled) return;
+    setActionError(null);
+    approveMutation.mutate(activeId);
+  };
+
+  const handleReject = () => {
+    if (!activeId || actionsDisabled) return;
+    setActionError(null);
+    rejectMutation.mutate(activeId);
+  };
 
   const handleOpenNewQuery = () => {
     setSubmitError(null);
@@ -465,6 +525,19 @@ export default function QueryTracking() {
                 </Alert>
               )}
 
+              {actionError && (
+                <Alert severity="error" onClose={() => setActionError(null)}>
+                  {actionError}
+                </Alert>
+              )}
+
+              {isFinalized && (
+                <Alert severity="info">
+                  This query has been {selected?.status}. Accept and Reject are
+                  no longer available.
+                </Alert>
+              )}
+
               {editMode ? (
                 <Stack direction="row" spacing={2}>
                   <Button
@@ -488,8 +561,9 @@ export default function QueryTracking() {
                     variant="contained"
                     color="success"
                     disabled={actionsDisabled}
+                    onClick={handleAccept}
                   >
-                    Accept
+                    {approveMutation.isPending ? "Accepting…" : "Accept"}
                   </Button>
                   <Button
                     variant="outlined"
@@ -502,8 +576,9 @@ export default function QueryTracking() {
                     variant="outlined"
                     color="error"
                     disabled={actionsDisabled}
+                    onClick={handleReject}
                   >
-                    Reject
+                    {rejectMutation.isPending ? "Rejecting…" : "Reject"}
                   </Button>
                 </Stack>
               )}
