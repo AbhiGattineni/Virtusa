@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Alert,
   Box,
@@ -10,6 +10,7 @@ import {
   DialogContent,
   DialogTitle,
   Paper,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -51,6 +52,67 @@ function truncateText(text: string, maxLength = 60) {
   return singleLine.length > maxLength
     ? `${singleLine.slice(0, maxLength)}…`
     : singleLine;
+}
+
+function DetailRow({
+  label,
+  children,
+  alignTop,
+}: {
+  label: string;
+  children: ReactNode;
+  alignTop?: boolean;
+}) {
+  return (
+    <Box
+      sx={{
+        display: "grid",
+        gridTemplateColumns: { xs: "1fr", sm: "140px 1fr" },
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 1,
+        overflow: "hidden",
+        bgcolor: "background.paper",
+      }}
+    >
+      <Box
+        sx={{
+          px: 2,
+          py: 1.5,
+          bgcolor: "action.hover",
+          borderBottom: { xs: 1, sm: 0 },
+          borderRight: { sm: 1 },
+          borderColor: "divider",
+          display: "flex",
+          alignItems: alignTop ? "flex-start" : "center",
+        }}
+      >
+        <Typography
+          variant="caption"
+          sx={{
+            fontWeight: 700,
+            color: "text.primary",
+            textTransform: "uppercase",
+            letterSpacing: "0.06em",
+            fontSize: "0.7rem",
+          }}
+        >
+          {label}
+        </Typography>
+      </Box>
+      <Box
+        sx={{
+          px: 2,
+          py: 1.5,
+          display: "flex",
+          alignItems: alignTop ? "flex-start" : "center",
+          minWidth: 0,
+        }}
+      >
+        {children}
+      </Box>
+    </Box>
+  );
 }
 
 export default function AuditLogs() {
@@ -149,62 +211,56 @@ export default function AuditLogs() {
         fullWidth
       >
         <DialogTitle>Audit log details</DialogTitle>
-        <DialogContent dividers>
+        <DialogContent dividers sx={{ bgcolor: "background.default" }}>
           {selected && (
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <Box>
-                <Typography variant="subtitle2" color="text.secondary">
-                  Log ID
+            <Stack spacing={1.5}>
+              <DetailRow label="Log ID">
+                <Typography variant="body2" sx={{ fontFamily: "monospace" }}>
+                  {selected.id}
                 </Typography>
-                <Typography variant="body2">{selected.id}</Typography>
-              </Box>
-              <Box>
-                <Typography variant="subtitle2" color="text.secondary">
-                  Query ID
+              </DetailRow>
+              <DetailRow label="Query ID">
+                <Typography variant="body2" sx={{ fontFamily: "monospace" }}>
+                  {selected.query_id}
                 </Typography>
-                <Typography variant="body2">{selected.query_id}</Typography>
-              </Box>
-              <Box>
-                <Typography variant="subtitle2" color="text.secondary">
-                  Status
-                </Typography>
+              </DetailRow>
+              <DetailRow label="Status">
                 <Chip
                   label={selected.status}
                   size="small"
                   color={statusColor(selected.status)}
                 />
-              </Box>
-              <Box>
-                <Typography variant="subtitle2" color="text.secondary">
-                  Created
-                </Typography>
+              </DetailRow>
+              <DetailRow label="Created">
                 <Typography variant="body2">
                   {formatDate(selected.created_at)}
                 </Typography>
-              </Box>
-              <Box>
-                <Typography variant="subtitle2" color="text.secondary">
-                  Original draft
-                </Typography>
+              </DetailRow>
+              <DetailRow label="Original draft" alignTop>
                 <Typography
                   variant="body2"
-                  sx={{ whiteSpace: "pre-wrap", mt: 0.5 }}
+                  sx={{
+                    whiteSpace: "pre-wrap",
+                    color: "text.primary",
+                    lineHeight: 1.6,
+                  }}
                 >
                   {selected.original_draft}
                 </Typography>
-              </Box>
-              <Box>
-                <Typography variant="subtitle2" color="text.secondary">
-                  Final draft
-                </Typography>
+              </DetailRow>
+              <DetailRow label="Final draft" alignTop>
                 <Typography
                   variant="body2"
-                  sx={{ whiteSpace: "pre-wrap", mt: 0.5 }}
+                  sx={{
+                    whiteSpace: "pre-wrap",
+                    color: "text.primary",
+                    lineHeight: 1.6,
+                  }}
                 >
                   {selected.final_draft}
                 </Typography>
-              </Box>
-            </Box>
+              </DetailRow>
+            </Stack>
           )}
         </DialogContent>
         <DialogActions>

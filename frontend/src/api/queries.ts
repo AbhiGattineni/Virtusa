@@ -6,6 +6,10 @@ export type SubmitQueryPayload = {
   query_text: string;
 };
 
+export type EditDraftPayload = {
+  edited_query_text: string;
+};
+
 export async function fetchQueries(): Promise<SupportQuery[]> {
   const { data } = await api.get<SupportQuery[]>("/api/query/list");
   return data;
@@ -20,5 +24,16 @@ export async function submitQuery(
 
 export async function fetchQueryDraft(queryId: string): Promise<QueryDraft> {
   const { data } = await api.get<QueryDraft>(`/api/query/${queryId}/draft`);
+  return data;
+}
+
+export async function editQueryDraft(
+  queryId: string,
+  payload: EditDraftPayload,
+): Promise<{ message: string }> {
+  const { data } = await api.put<{ message: string }>(
+    `/api/query/${queryId}/edit`,
+    payload,
+  );
   return data;
 }

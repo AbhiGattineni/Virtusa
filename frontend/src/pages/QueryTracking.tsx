@@ -19,7 +19,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { submitQuery } from "../api/queries";
+import { editQueryDraft, submitQuery } from "../api/queries";
 import LoadingDots from "../components/LoadingDots";
 import { useQueries } from "../hooks/useQueries";
 import { useQueryDraft } from "../hooks/useQueryDraft";
@@ -59,6 +59,7 @@ export default function QueryTracking() {
   const [customerName, setCustomerName] = useState("");
   const [queryText, setQueryText] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const submitMutation = useMutation({
     mutationFn: submitQuery,
@@ -74,6 +75,28 @@ export default function QueryTracking() {
     onError: (err) => {
       setSubmitError(
         err instanceof Error ? err.message : "Failed to submit query",
+      );
+    },
+  });
+
+  const editMutation = useMutation({
+    mutationFn: ({
+      queryId,
+      editedText,
+    }: {
+      queryId: string;
+      editedText: string;
+    }) => editQueryDraft(queryId, { edited_query_text: editedText }),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["queries"] });
+      queryClient.invalidateQueries({ queryKey: ["draft", variables.queryId] });
+      queryClient.invalidateQueries({ queryKey: ["auditLogs"] });
+      setEditMode(false);
+      setEditError(null);
+    },
+    onError: (err) => {
+      setEditError(
+        err instanceof Error ? err.message : "Failed to save edited draft",
       );
     },
   });
@@ -98,16 +121,26 @@ export default function QueryTracking() {
   };
 
   const handleEdit = () => {
+    setEditError(null);
     setEditDraft(savedDraftText);
     setEditMode(true);
   };
 
   const handleCancelEdit = () => {
+    if (editMutation.isPending) return;
     setEditMode(false);
+    setEditError(null);
   };
 
   const handleSaveEdit = () => {
-    setEditMode(false);
+    if (!activeId) return;
+    const trimmed = editDraft.trim();
+    if (!trimmed) {
+      setEditError("Draft text cannot be empty.");
+      return;
+    }
+    setEditError(null);
+    editMutation.mutate({ queryId: activeId, editedText: trimmed });
   };
 
   const actionsDisabled =
@@ -383,12 +416,26 @@ export default function QueryTracking() {
 
               <Divider />
 
+              {editError && (
+                <Alert severity="error" onClose={() => setEditError(null)}>
+                  {editError}
+                </Alert>
+              )}
+
               {editMode ? (
                 <Stack direction="row" spacing={2}>
-                  <Button variant="contained" onClick={handleSaveEdit}>
-                    Save
+                  <Button
+                    variant="contained"
+                    onClick={handleSaveEdit}
+                    disabled={editMutation.isPending}
+                  >
+                    {editMutation.isPending ? "Saving…" : "Save"}
                   </Button>
-                  <Button variant="outlined" onClick={handleCancelEdit}>
+                  <Button
+                    variant="outlined"
+                    onClick={handleCancelEdit}
+                    disabled={editMutation.isPending}
+                  >
                     Cancel edit
                   </Button>
                 </Stack>
