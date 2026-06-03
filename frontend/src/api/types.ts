@@ -11,6 +11,8 @@ export type QueryDraft = {
   ai_draft: string;
   final_draft: string | null;
   source_ref: string[];
+  confidence: number;
+  confidence_level: "low" | "medium" | "high";
 };
 
 export type AuditLog = {

@@ -36,6 +36,19 @@ function getDisplayDraft(aiDraft: string, finalDraft: string | null) {
   return finalDraft?.trim() ? finalDraft : aiDraft;
 }
 
+function confidenceChipColor(
+  level: string,
+): "default" | "success" | "warning" {
+  switch (level) {
+    case "high":
+      return "success";
+    case "medium":
+      return "default";
+    default:
+      return "warning";
+  }
+}
+
 function statusColor(
   status: string,
 ): "default" | "success" | "error" | "warning" | "info" {
@@ -468,6 +481,18 @@ export default function QueryTracking() {
                 </Alert>
               ) : (
                 <>
+                  {draft.confidence_level && (
+                    <Chip
+                      label={`${draft.confidence_level} confidence (${Math.round(draft.confidence * 100)}%)`}
+                      size="small"
+                      color={confidenceChipColor(draft.confidence_level)}
+                    />
+                  )}
+                  {draft.confidence_level === "low" && (
+                    <Alert severity="warning">
+                      Low confidence — verify against KB before sending.
+                    </Alert>
+                  )}
                   <TextField
                     label="AI draft response"
                     value={draftValue}

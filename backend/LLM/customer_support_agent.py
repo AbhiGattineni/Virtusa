@@ -17,8 +17,14 @@ class Format(BaseModel):
     sources: list[str] = Field(description="list of sources")
 
 
-def _build_prompt(customer_name: str, query: str) -> str:
-    kb = retrieve(query)
+class AgentResult(BaseModel):
+    response: str
+    sources: list[str]
+    confidence: float
+    confidence_level: str
+
+
+def _build_prompt(customer_name: str, query: str, kb: dict) -> str:
     context = kb["context"] or "No matching KB content."
     return (
         f"Customer: {customer_name}\n"
@@ -27,7 +33,7 @@ def _build_prompt(customer_name: str, query: str) -> str:
     )
 
 
-def support_agent(query: str, customer_name: str = "N/A") -> Format:
+def support_agent(query: str, customer_name: str = "N/A") -> AgentResult:
     agent = create_agent(
         model="openai:gpt-5.4",
         system_prompt=(
@@ -44,9 +50,19 @@ def support_agent(query: str, customer_name: str = "N/A") -> Format:
 
     kb = retrieve(query)
     result = agent.invoke(
-        {"messages": [{"role": "user", "content": _build_prompt(customer_name, query)}]}
+        {
+            "messages": [
+                {"role": "user", "content": _build_prompt(customer_name, query, kb)}
+            ]
+        }
     )
     parsed = result["structured_response"]
-    if not parsed.sources:
-        parsed.sources = kb["ids"] if kb["ids"] else ["NA"]
-    return parsed
+    sources = parsed.sources
+    if not sources:
+        sources = kb["ids"] if kb["ids"] else ["NA"]
+    return AgentResult(
+        response=parsed.response,
+        sources=sources,
+        confidence=kb["confidence"],
+        confidence_level=kb["confidence_level"],
+    )

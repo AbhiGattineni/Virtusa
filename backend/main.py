@@ -141,6 +141,8 @@ def submit_query(data: Query):
         "query_id": record["id"],
         "ai_draft": llm_response.response,
         "source_ref": llm_response.sources,
+        "confidence": llm_response.confidence,
+        "confidence_level": llm_response.confidence_level,
         "created_at": datetime.now(timezone.utc).isoformat(),
     })
 
@@ -319,6 +321,8 @@ def get_query_draft(id: str):
             "ai_draft": draft.get("ai_draft", ""),
             "final_draft": draft.get("final_draft"),
             "source_ref": draft.get("source_ref") or [],
+            "confidence": draft.get("confidence", 0.0),
+            "confidence_level": draft.get("confidence_level", "low"),
         },
     )
 

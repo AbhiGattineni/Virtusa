@@ -72,10 +72,31 @@ def _load_documents() -> list[dict]:
     return documents
 
 
+def _confidence_from_scored(words: list[str], top: list[tuple[int, dict]]) -> tuple[float, str]:
+    if not words or not top:
+        return 0.0, "low"
+
+    max_score = top[0][0]
+    confidence = min(1.0, max_score / (len(words) * 2))
+
+    if max_score < 3:
+        return confidence, "low"
+    if confidence >= 0.6:
+        return confidence, "high"
+    if confidence >= 0.3:
+        return confidence, "medium"
+    return confidence, "low"
+
+
 def retrieve(query: str, top_k: int = 5) -> dict:
     words = [word.lower() for word in query.split() if len(word) > 2]
     if not words:
-        return {"ids": [], "context": ""}
+        return {
+            "ids": [],
+            "context": "",
+            "confidence": 0.0,
+            "confidence_level": "low",
+        }
 
     scored = []
     for doc in _load_documents():
@@ -90,6 +111,7 @@ def retrieve(query: str, top_k: int = 5) -> dict:
 
     scored.sort(key=lambda item: item[0], reverse=True)
     top = scored[:top_k]
+    confidence, confidence_level = _confidence_from_scored(words, top)
 
     return {
         "ids": [doc["id"] for _, doc in top],
@@ -97,4 +119,6 @@ def retrieve(query: str, top_k: int = 5) -> dict:
             f"[{doc['id']}] ({doc['file']})\n{doc['text'][:400]}"
             for _, doc in top
         ),
+        "confidence": confidence,
+        "confidence_level": confidence_level,
     }
