@@ -108,7 +108,7 @@ def submit_query(data: Query):
     queries.append(record)
     save_queries(queries)
 
-    llm_response = support_agent(data.query_text)
+    llm_response = support_agent(data.query_text, data.customer_name)
 
     drafts = load_drafts()
     drafts.append({
