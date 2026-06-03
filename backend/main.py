@@ -7,6 +7,8 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from LLM.customer_support_agent import support_agent
+
 DATA_DIR = Path(__file__).parent / "data"
 QUERIES_FILE = DATA_DIR / "queries.json"
 DRAFTS_FILE = DATA_DIR / "drafts.json"
@@ -106,12 +108,14 @@ def submit_query(data: Query):
     queries.append(record)
     save_queries(queries)
 
+    llm_response = support_agent(data.query_text)
+
     drafts = load_drafts()
     drafts.append({
         "id": str(uuid.uuid4()),
         "query_id": record["id"],
-        "ai_draft": "LLM IS NOT INITIATED YET",
-        "source_ref": "LLM IS NOT INITIATED YET",
+        "ai_draft": llm_response.response,
+        "source_ref": llm_response.sources,
         "created_at": datetime.now(timezone.utc).isoformat(),
     })
 
@@ -120,8 +124,8 @@ def submit_query(data: Query):
     add_audit_log(
         query_id=record["id"],
         status=Status.pending.value,
-        original_draft= "LLM IS NOT INITIATED YET",
-        final_draft= "LLM IS NOT INITIATED YET"
+        original_draft= llm_response.response,
+        final_draft= llm_response.response
     )
 
     return JSONResponse(
