@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   Alert,
   Box,
@@ -20,7 +20,9 @@ import {
   Typography,
 } from "@mui/material";
 import type { AuditLog } from "../api/types";
+import TablePaginationBar from "../components/TablePaginationBar";
 import { useAuditLogs } from "../hooks/useAuditLogs";
+import { clampPage, getMaxPage, paginateItems } from "../utils/pagination";
 
 function statusColor(
   status: string,
@@ -118,6 +120,21 @@ function DetailRow({
 export default function AuditLogs() {
   const { data: logs = [], isLoading, isError, error } = useAuditLogs();
   const [selected, setSelected] = useState<AuditLog | null>(null);
+  const [logPage, setLogPage] = useState(0);
+  const [logRowsPerPage, setLogRowsPerPage] = useState(10);
+
+  const sortedLogs = useMemo(
+    () =>
+      [...logs].sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+      ),
+    [logs],
+  );
+
+  const logMaxPage = getMaxPage(sortedLogs.length, logRowsPerPage);
+  const safeLogPage = clampPage(logPage, logMaxPage);
+  const paginatedLogs = paginateItems(sortedLogs, safeLogPage, logRowsPerPage);
 
   return (
     <Box sx={{ p: 3, width: "100%" }}>
@@ -152,55 +169,61 @@ export default function AuditLogs() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {logs.length === 0 ? (
+              {sortedLogs.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} align="center">
                     No audit logs yet.
                   </TableCell>
                 </TableRow>
               ) : (
-                [...logs]
-                  .reverse()
-                  .map((log) => (
-                    <TableRow key={log.id} hover>
-                      <TableCell>
-                        <Chip
-                          label={log.status}
-                          size="small"
-                          color={statusColor(log.status)}
-                        />
-                      </TableCell>
-                      <TableCell title={log.query_id}>
-                        {truncateId(log.query_id)}
-                      </TableCell>
-                      <TableCell
-                        title={log.original_draft}
-                        sx={{ maxWidth: 220 }}
+                paginatedLogs.map((log) => (
+                  <TableRow key={log.id} hover>
+                    <TableCell>
+                      <Chip
+                        label={log.status}
+                        size="small"
+                        color={statusColor(log.status)}
+                      />
+                    </TableCell>
+                    <TableCell title={log.query_id}>
+                      {truncateId(log.query_id)}
+                    </TableCell>
+                    <TableCell
+                      title={log.original_draft}
+                      sx={{ maxWidth: 220 }}
+                    >
+                      <Typography variant="body2" noWrap>
+                        {truncateText(log.original_draft)}
+                      </Typography>
+                    </TableCell>
+                    <TableCell title={log.final_draft} sx={{ maxWidth: 220 }}>
+                      <Typography variant="body2" noWrap>
+                        {truncateText(log.final_draft)}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>{formatDate(log.created_at)}</TableCell>
+                    <TableCell align="right">
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => setSelected(log)}
                       >
-                        <Typography variant="body2" noWrap>
-                          {truncateText(log.original_draft)}
-                        </Typography>
-                      </TableCell>
-                      <TableCell title={log.final_draft} sx={{ maxWidth: 220 }}>
-                        <Typography variant="body2" noWrap>
-                          {truncateText(log.final_draft)}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>{formatDate(log.created_at)}</TableCell>
-                      <TableCell align="right">
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          onClick={() => setSelected(log)}
-                        >
-                          View
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
+                        View
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
               )}
             </TableBody>
           </Table>
+          <TablePaginationBar
+            count={sortedLogs.length}
+            page={safeLogPage}
+            rowsPerPage={logRowsPerPage}
+            onPageChange={setLogPage}
+            onRowsPerPageChange={setLogRowsPerPage}
+            rowsPerPageOptions={[5, 10, 25]}
+          />
         </TableContainer>
       )}
 

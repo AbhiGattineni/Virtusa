@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -21,9 +21,11 @@ import {
 } from "@mui/material";
 import { editQueryDraft, submitQuery } from "../api/queries";
 import LoadingDots from "../components/LoadingDots";
+import TablePaginationBar from "../components/TablePaginationBar";
 import { useQueries } from "../hooks/useQueries";
 import { useQueryDraft } from "../hooks/useQueryDraft";
 import { useUIStore } from "../store/uiStore";
+import { clampPage, getMaxPage, paginateItems } from "../utils/pagination";
 
 function getDisplayDraft(aiDraft: string, finalDraft: string | null) {
   return finalDraft?.trim() ? finalDraft : aiDraft;
@@ -60,6 +62,25 @@ export default function QueryTracking() {
   const [queryText, setQueryText] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+  const [queryPage, setQueryPage] = useState(0);
+  const [queryRowsPerPage, setQueryRowsPerPage] = useState(5);
+
+  const sortedQueries = useMemo(
+    () =>
+      [...queries].sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+      ),
+    [queries],
+  );
+
+  const queryMaxPage = getMaxPage(sortedQueries.length, queryRowsPerPage);
+  const safeQueryPage = clampPage(queryPage, queryMaxPage);
+  const paginatedQueries = paginateItems(
+    sortedQueries,
+    safeQueryPage,
+    queryRowsPerPage,
+  );
 
   const submitMutation = useMutation({
     mutationFn: submitQuery,
@@ -67,6 +88,7 @@ export default function QueryTracking() {
       queryClient.invalidateQueries({ queryKey: ["queries"] });
       queryClient.invalidateQueries({ queryKey: ["draft", record.id] });
       setSelectedQueryId(record.id);
+      setQueryPage(0);
       setNewQueryOpen(false);
       setCustomerName("");
       setQueryText("");
@@ -101,8 +123,8 @@ export default function QueryTracking() {
     },
   });
 
-  const activeId = selectedQueryId ?? queries[0]?.id ?? null;
-  const selected = queries.find((q) => q.id === activeId) ?? null;
+  const activeId = selectedQueryId ?? sortedQueries[0]?.id ?? null;
+  const selected = sortedQueries.find((q) => q.id === activeId) ?? null;
 
   const {
     data: draft,
@@ -250,11 +272,13 @@ export default function QueryTracking() {
             flexShrink: 0,
             borderTop: 0,
             borderRadius: 0,
-            overflow: "auto",
             bgcolor: "background.paper",
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
           }}
         >
-          <Box sx={{ px: 2.5, pt: 2.5, pb: 1 }}>
+          <Box sx={{ px: 2.5, pt: 2.5, pb: 1, flexShrink: 0 }}>
             <Typography variant="subtitle2" color="text.secondary">
               Queries
             </Typography>
@@ -264,40 +288,59 @@ export default function QueryTracking() {
               <CircularProgress size={28} />
             </Box>
           ) : (
-            <List disablePadding sx={{ px: 1.5, pb: 2 }}>
-              {queries.length === 0 ? (
-                <Typography sx={{ px: 1.5, py: 2 }} color="text.secondary" variant="body2">
-                  No queries yet.
-                </Typography>
-              ) : (
-                queries.map((query) => (
-                  <ListItemButton
-                    key={query.id}
-                    selected={activeId === query.id}
-                    onClick={() => handleSelect(query.id)}
-                    alignItems="flex-start"
-                    sx={{
-                      py: 1.75,
-                      px: 2,
-                      mb: 0.5,
-                      borderRadius: 1,
-                    }}
+            <>
+              <List
+                disablePadding
+                sx={{ px: 1.5, pb: 1, flex: 1, overflow: "auto" }}
+              >
+                {sortedQueries.length === 0 ? (
+                  <Typography
+                    sx={{ px: 1.5, py: 2 }}
+                    color="text.secondary"
+                    variant="body2"
                   >
-                    <ListItemText
-                      primary={query.customer_name}
-                      sx={{ "& .MuiListItemText-primary": { fontWeight: 600 } }}
-                      secondary={query.query_text}
-                      slotProps={{
-                        secondary: {
-                          noWrap: true,
-                          sx: { maxWidth: 260, mt: 0.5 },
-                        },
+                    No queries yet.
+                  </Typography>
+                ) : (
+                  paginatedQueries.map((query) => (
+                    <ListItemButton
+                      key={query.id}
+                      selected={activeId === query.id}
+                      onClick={() => handleSelect(query.id)}
+                      alignItems="flex-start"
+                      sx={{
+                        py: 1.75,
+                        px: 2,
+                        mb: 0.5,
+                        borderRadius: 1,
                       }}
-                    />
-                  </ListItemButton>
-                ))
-              )}
-            </List>
+                    >
+                      <ListItemText
+                        primary={query.customer_name}
+                        sx={{
+                          "& .MuiListItemText-primary": { fontWeight: 600 },
+                        }}
+                        secondary={query.query_text}
+                        slotProps={{
+                          secondary: {
+                            noWrap: true,
+                            sx: { maxWidth: 260, mt: 0.5 },
+                          },
+                        }}
+                      />
+                    </ListItemButton>
+                  ))
+                )}
+              </List>
+              <TablePaginationBar
+                count={sortedQueries.length}
+                page={safeQueryPage}
+                rowsPerPage={queryRowsPerPage}
+                onPageChange={setQueryPage}
+                onRowsPerPageChange={setQueryRowsPerPage}
+                rowsPerPageOptions={[5, 10, 15]}
+              />
+            </>
           )}
         </Paper>
 
