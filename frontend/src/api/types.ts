@@ -6,6 +6,13 @@ export type SupportQuery = {
   created_at: string;
 };
 
+export type QueryDraft = {
+  query_id: string;
+  ai_draft: string;
+  final_draft: string | null;
+  source_ref: string[];
+};
+
 export type AuditLog = {
   id: string;
   query_id: string;

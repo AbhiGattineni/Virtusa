@@ -22,7 +22,12 @@ import {
 import { submitQuery } from "../api/queries";
 import LoadingDots from "../components/LoadingDots";
 import { useQueries } from "../hooks/useQueries";
+import { useQueryDraft } from "../hooks/useQueryDraft";
 import { useUIStore } from "../store/uiStore";
+
+function getDisplayDraft(aiDraft: string, finalDraft: string | null) {
+  return finalDraft?.trim() ? finalDraft : aiDraft;
+}
 
 function statusColor(
   status: string,
@@ -59,6 +64,7 @@ export default function QueryTracking() {
     mutationFn: submitQuery,
     onSuccess: (record) => {
       queryClient.invalidateQueries({ queryKey: ["queries"] });
+      queryClient.invalidateQueries({ queryKey: ["draft", record.id] });
       setSelectedQueryId(record.id);
       setNewQueryOpen(false);
       setCustomerName("");
@@ -75,14 +81,24 @@ export default function QueryTracking() {
   const activeId = selectedQueryId ?? queries[0]?.id ?? null;
   const selected = queries.find((q) => q.id === activeId) ?? null;
 
-  const draftValue = editMode ? editDraft : "";
+  const {
+    data: draft,
+    isLoading: draftLoading,
+    isError: draftError,
+    error: draftErrorDetail,
+  } = useQueryDraft(activeId);
+
+  const savedDraftText = draft
+    ? getDisplayDraft(draft.ai_draft, draft.final_draft)
+    : "";
+  const draftValue = editMode ? editDraft : savedDraftText;
 
   const handleSelect = (id: string) => {
     setSelectedQueryId(id);
   };
 
   const handleEdit = () => {
-    setEditDraft(draftValue);
+    setEditDraft(savedDraftText);
     setEditMode(true);
   };
 
@@ -94,7 +110,8 @@ export default function QueryTracking() {
     setEditMode(false);
   };
 
-  const actionsDisabled = !selected || editMode;
+  const actionsDisabled =
+    !selected || editMode || draftLoading || draftError || !draft;
 
   const handleOpenNewQuery = () => {
     setSubmitError(null);
@@ -196,21 +213,27 @@ export default function QueryTracking() {
           square
           variant="outlined"
           sx={{
-            width: 280,
+            width: { xs: 280, sm: 320 },
             flexShrink: 0,
             borderTop: 0,
             borderRadius: 0,
             overflow: "auto",
+            bgcolor: "background.paper",
           }}
         >
+          <Box sx={{ px: 2.5, pt: 2.5, pb: 1 }}>
+            <Typography variant="subtitle2" color="text.secondary">
+              Queries
+            </Typography>
+          </Box>
           {isLoading ? (
             <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
               <CircularProgress size={28} />
             </Box>
           ) : (
-            <List disablePadding>
+            <List disablePadding sx={{ px: 1.5, pb: 2 }}>
               {queries.length === 0 ? (
-                <Typography sx={{ p: 2 }} color="text.secondary" variant="body2">
+                <Typography sx={{ px: 1.5, py: 2 }} color="text.secondary" variant="body2">
                   No queries yet.
                 </Typography>
               ) : (
@@ -220,13 +243,22 @@ export default function QueryTracking() {
                     selected={activeId === query.id}
                     onClick={() => handleSelect(query.id)}
                     alignItems="flex-start"
+                    sx={{
+                      py: 1.75,
+                      px: 2,
+                      mb: 0.5,
+                      borderRadius: 1,
+                    }}
                   >
                     <ListItemText
                       primary={query.customer_name}
                       sx={{ "& .MuiListItemText-primary": { fontWeight: 600 } }}
                       secondary={query.query_text}
                       slotProps={{
-                        secondary: { noWrap: true, sx: { maxWidth: 240 } },
+                        secondary: {
+                          noWrap: true,
+                          sx: { maxWidth: 260, mt: 0.5 },
+                        },
                       }}
                     />
                   </ListItemButton>
@@ -239,9 +271,12 @@ export default function QueryTracking() {
         <Box
           sx={{
             flexGrow: 1,
-            p: 3,
+            px: { xs: 2, sm: 4 },
+            py: 3,
             overflow: "auto",
             bgcolor: "background.default",
+            display: "flex",
+            justifyContent: "center",
           }}
         >
           {isLoading ? (
@@ -249,11 +284,11 @@ export default function QueryTracking() {
               <CircularProgress />
             </Box>
           ) : !selected ? (
-            <Typography color="text.secondary" sx={{ mt: 4 }}>
+            <Typography color="text.secondary" sx={{ mt: 4, textAlign: "center" }}>
               Select a query from the list to review the AI draft.
             </Typography>
           ) : (
-            <Stack spacing={3} sx={{ maxWidth: 900 }}>
+            <Stack spacing={3} sx={{ width: "100%", maxWidth: 720 }}>
               <Box
                 sx={{
                   display: "flex",
@@ -286,30 +321,65 @@ export default function QueryTracking() {
                 slotProps={{ input: { readOnly: true } }}
               />
 
-              <TextField
-                label="AI draft response"
-                value={draftValue}
-                onChange={(e) => setEditDraft(e.target.value)}
-                fullWidth
-                multiline
-                minRows={8}
-                placeholder="Draft loads when draft API is connected"
-                slotProps={{ input: { readOnly: !editMode } }}
-                helperText={
-                  editMode
-                    ? "Edit mode — update the draft, then Save or Cancel."
-                    : "Connect GET /api/query/{id}/draft to load AI draft and sources."
-                }
-              />
+              {draftLoading ? (
+                <LoadingDots message="Loading draft" />
+              ) : draftError ? (
+                <Alert severity="error">
+                  Failed to load draft.{" "}
+                  {draftErrorDetail instanceof Error
+                    ? draftErrorDetail.message
+                    : "Unknown error"}
+                </Alert>
+              ) : (
+                <>
+                  <TextField
+                    label="AI draft response"
+                    value={draftValue}
+                    onChange={(e) => setEditDraft(e.target.value)}
+                    fullWidth
+                    multiline
+                    minRows={8}
+                    slotProps={{ input: { readOnly: !editMode } }}
+                    helperText={
+                      editMode
+                        ? "Edit mode — update the draft, then Save or Cancel."
+                        : draft?.final_draft
+                          ? "Showing agent-edited version."
+                          : "AI-generated draft for agent review."
+                    }
+                  />
 
-              <Box>
-                <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                  Source documents
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  No sources loaded.
-                </Typography>
-              </Box>
+                  <Box>
+                    <Typography
+                      variant="subtitle2"
+                      color="text.secondary"
+                      gutterBottom
+                    >
+                      Source documents
+                    </Typography>
+                    {draft?.source_ref?.length ? (
+                      <Stack
+                        direction="row"
+                        spacing={1}
+                        sx={{ flexWrap: "wrap", gap: 1 }}
+                      >
+                        {draft.source_ref.map((source) => (
+                          <Chip
+                            key={source}
+                            label={source}
+                            size="small"
+                            variant="outlined"
+                          />
+                        ))}
+                      </Stack>
+                    ) : (
+                      <Typography variant="body2" color="text.secondary">
+                        No sources cited.
+                      </Typography>
+                    )}
+                  </Box>
+                </>
+              )}
 
               <Divider />
 

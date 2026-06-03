@@ -303,6 +303,26 @@ def get_logs():
         content=audit_logs
     )
 
+@app.get("/api/query/{id}/draft")
+def get_query_draft(id: str):
+    draft = get_draft_by_query_id(id)
+    if not draft:
+        return JSONResponse(
+            status_code=404,
+            content={"message": "Draft not found for this query"},
+        )
+
+    return JSONResponse(
+        status_code=200,
+        content={
+            "query_id": id,
+            "ai_draft": draft.get("ai_draft", ""),
+            "final_draft": draft.get("final_draft"),
+            "source_ref": draft.get("source_ref") or [],
+        },
+    )
+
+
 @app.get("/api/query/{id}")
 def get_query(id: str):
      queries = load_queries()

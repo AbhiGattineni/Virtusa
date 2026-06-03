@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { SupportQuery } from "./types";
+import type { QueryDraft, SupportQuery } from "./types";
 
 export type SubmitQueryPayload = {
   customer_name: string;
@@ -15,5 +15,10 @@ export async function submitQuery(
   payload: SubmitQueryPayload,
 ): Promise<SupportQuery> {
   const { data } = await api.post<SupportQuery>("/api/query/submit", payload);
+  return data;
+}
+
+export async function fetchQueryDraft(queryId: string): Promise<QueryDraft> {
+  const { data } = await api.get<QueryDraft>(`/api/query/${queryId}/draft`);
   return data;
 }
