@@ -68,6 +68,19 @@ def save_audit_logs(audit_logs: list[dict]) -> None:
     with AUDIT_FILE.open("w", encoding="utf-8") as f:
         json.dump(audit_logs, f, indent=2)
 
+def get_draft_by_query_id(query_id: str) -> dict | None:
+    for draft in load_drafts():
+        if draft.get("query_id") == query_id:
+            return draft
+    return None
+
+
+def get_audit_draft_texts(draft: dict) -> tuple[str, str]:
+    original_draft = draft["ai_draft"]
+    final_draft = draft.get("final_draft") or draft["ai_draft"]
+    return original_draft, final_draft
+
+
 def add_audit_log(
     query_id: str,
     status: str,
@@ -144,6 +157,14 @@ def get_query_list():
 
 @app.post("/api/query/{id}/approved")
 def approve_query(id: str):
+    draft = get_draft_by_query_id(id)
+    if not draft:
+        return JSONResponse(
+            status_code=404,
+            content={"message": "Draft not found for this query"},
+        )
+
+    original_draft, final_draft = get_audit_draft_texts(draft)
     queries = load_queries()
     data = {}
 
@@ -155,8 +176,8 @@ def approve_query(id: str):
             add_audit_log(
                 query_id=query["id"],
                 status=Status.approved.value,
-                original_draft= "LLM IS NOT INITIATED YET",
-                final_draft= "LLM IS NOT INITIATED YET"
+                original_draft=original_draft,
+                final_draft=final_draft,
             )
             break
     
@@ -175,6 +196,14 @@ def approve_query(id: str):
 
 @app.post("/api/query/{id}/reject")
 def reject_query(id: str):
+    draft = get_draft_by_query_id(id)
+    if not draft:
+        return JSONResponse(
+            status_code=404,
+            content={"message": "Draft not found for this query"},
+        )
+
+    original_draft, final_draft = get_audit_draft_texts(draft)
     queries = load_queries()
     data = {}
 
@@ -186,8 +215,8 @@ def reject_query(id: str):
             add_audit_log(
                 query_id=query["id"],
                 status=Status.rejected.value,
-                original_draft= "LLM IS NOT INITIATED YET",
-                final_draft= "LLM IS NOT INITIATED YET"
+                original_draft=original_draft,
+                final_draft=final_draft,
             )
             break
     
@@ -206,7 +235,9 @@ def reject_query(id: str):
 
 @app.put("/api/query/{id}/edit")
 def edit_query(id: str, body: EditLlmResponse):
-
+    data = None
+    original = None
+    
     if not body.edited_query_text:
         return JSONResponse(
             status_code=404,
@@ -217,6 +248,7 @@ def edit_query(id: str, body: EditLlmResponse):
     
     for draft in drafts:
         if draft.get("query_id") == id:
+            original = draft.get("final_draft") or draft.get("ai_draft")
             draft["final_draft"] = body.edited_query_text
             draft["updated_at"] = datetime.now(timezone.utc).isoformat()
             break
@@ -232,10 +264,16 @@ def edit_query(id: str, body: EditLlmResponse):
             add_audit_log(
                 query_id=query["id"],
                 status=Status.edited.value,
-                original_draft= "LLM IS NOT INITIATED YET",
+                original_draft= original,
                 final_draft= body.edited_query_text
             )
             break
+
+    if data is None:
+        return JSONResponse(
+            status_code=404,
+            content={"message": "Query with this Id not found"}
+        )
 
     save_queries(queries)
 
