@@ -1,10 +1,15 @@
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
   Box,
   Button,
   Chip,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
   List,
   ListItemButton,
@@ -14,6 +19,8 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import { submitQuery } from "../api/queries";
+import LoadingDots from "../components/LoadingDots";
 import { useQueries } from "../hooks/useQueries";
 import { useUIStore } from "../store/uiStore";
 
@@ -35,6 +42,7 @@ function statusColor(
 }
 
 export default function QueryTracking() {
+  const queryClient = useQueryClient();
   const { data: queries = [], isLoading, isError, error } = useQueries();
   const selectedQueryId = useUIStore((s) => s.selectedQueryId);
   const editMode = useUIStore((s) => s.editMode);
@@ -42,6 +50,27 @@ export default function QueryTracking() {
   const setEditMode = useUIStore((s) => s.setEditMode);
 
   const [editDraft, setEditDraft] = useState("");
+  const [newQueryOpen, setNewQueryOpen] = useState(false);
+  const [customerName, setCustomerName] = useState("");
+  const [queryText, setQueryText] = useState("");
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const submitMutation = useMutation({
+    mutationFn: submitQuery,
+    onSuccess: (record) => {
+      queryClient.invalidateQueries({ queryKey: ["queries"] });
+      setSelectedQueryId(record.id);
+      setNewQueryOpen(false);
+      setCustomerName("");
+      setQueryText("");
+      setSubmitError(null);
+    },
+    onError: (err) => {
+      setSubmitError(
+        err instanceof Error ? err.message : "Failed to submit query",
+      );
+    },
+  });
 
   const activeId = selectedQueryId ?? queries[0]?.id ?? null;
   const selected = queries.find((q) => q.id === activeId) ?? null;
@@ -67,6 +96,29 @@ export default function QueryTracking() {
 
   const actionsDisabled = !selected || editMode;
 
+  const handleOpenNewQuery = () => {
+    setSubmitError(null);
+    setNewQueryOpen(true);
+  };
+
+  const handleCloseNewQuery = () => {
+    if (submitMutation.isPending) return;
+    setNewQueryOpen(false);
+    setSubmitError(null);
+  };
+
+  const handleSubmitNewQuery = () => {
+    const trimmedQuery = queryText.trim();
+    if (!trimmedQuery) {
+      setSubmitError("Query text is required.");
+      return;
+    }
+    submitMutation.mutate({
+      customer_name: customerName.trim() || "N/A",
+      query_text: trimmedQuery,
+    });
+  };
+
   return (
     <Box sx={{ width: "100%", minHeight: "calc(100vh - 64px)" }}>
       <Box
@@ -81,10 +133,56 @@ export default function QueryTracking() {
         }}
       >
         <Typography variant="h5">Customer Support Agent</Typography>
-        <Button variant="contained" disabled>
+        <Button variant="contained" onClick={handleOpenNewQuery}>
           New Query
         </Button>
       </Box>
+
+      <Dialog
+        open={newQueryOpen}
+        onClose={handleCloseNewQuery}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>New customer query</DialogTitle>
+        <DialogContent>
+          {submitMutation.isPending ? (
+            <LoadingDots message="Generating AI draft" />
+          ) : (
+            <Stack spacing={2} sx={{ mt: 1 }}>
+              {submitError && <Alert severity="error">{submitError}</Alert>}
+              <TextField
+                label="Customer name"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                fullWidth
+                autoFocus
+              />
+              <TextField
+                label="Customer query"
+                value={queryText}
+                onChange={(e) => setQueryText(e.target.value)}
+                fullWidth
+                multiline
+                minRows={4}
+                required
+              />
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCloseNewQuery} disabled={submitMutation.isPending}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={handleSubmitNewQuery}
+            disabled={submitMutation.isPending}
+          >
+            Submit
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {isError && (
         <Alert severity="error" sx={{ m: 2 }}>
