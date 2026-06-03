@@ -13,6 +13,8 @@ export type QueryDraft = {
   source_ref: string[];
   confidence: number;
   confidence_level: "low" | "medium" | "high";
+  draft_status?: "generated" | "fallback";
+  llm_error?: boolean;
 };
 
 export type AuditLog = {

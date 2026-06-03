@@ -1,13 +1,9 @@
 from langchain.agents import create_agent
 from pydantic import BaseModel, Field
 
-from dotenv import load_dotenv
-from pathlib import Path
 import os
 
 from LLM.retrieval import retrieve
-
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
@@ -65,4 +61,18 @@ def support_agent(query: str, customer_name: str = "N/A") -> AgentResult:
         sources=sources,
         confidence=kb["confidence"],
         confidence_level=kb["confidence_level"],
+    )
+
+
+def fallback_agent_result(query: str) -> AgentResult:
+    kb = retrieve(query)
+    sources = kb["ids"] if kb["ids"] else ["none"]
+    return AgentResult(
+        response=(
+            "We couldn't generate an AI draft right now. Please use a standard macro or escalate.\n"
+            f"Retrieved sources: {', '.join(sources)}"
+        ),
+        sources=kb["ids"] if kb["ids"] else ["NA"],
+        confidence=kb["confidence"],
+        confidence_level="low",
     )

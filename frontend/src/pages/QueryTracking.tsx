@@ -481,6 +481,11 @@ export default function QueryTracking() {
                 </Alert>
               ) : (
                 <>
+                  {draft.llm_error && (
+                    <Alert severity="error">
+                      AI draft unavailable — showing fallback text. Use a macro or escalate.
+                    </Alert>
+                  )}
                   {draft.confidence_level && (
                     <Chip
                       label={`${draft.confidence_level} confidence (${Math.round(draft.confidence * 100)}%)`}

@@ -1,3 +1,9 @@
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -6,9 +12,8 @@ from enum import Enum
 import uuid
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 
-from LLM.customer_support_agent import support_agent
+from LLM.customer_support_agent import fallback_agent_result, support_agent
 
 DATA_DIR = Path(__file__).parent / "data"
 QUERIES_FILE = DATA_DIR / "queries.json"
@@ -86,12 +91,10 @@ def get_draft_by_query_id(query_id: str) -> dict | None:
             return draft
     return None
 
-
 def get_audit_draft_texts(draft: dict) -> tuple[str, str]:
     original_draft = draft["ai_draft"]
     final_draft = draft.get("final_draft") or draft["ai_draft"]
     return original_draft, final_draft
-
 
 def add_audit_log(
     query_id: str,
@@ -111,7 +114,6 @@ def add_audit_log(
     audit_logs.append(audit_log)
     save_audit_logs(audit_logs)
     return audit_log
-
 
 @app.post("/api/query/submit")
 def submit_query(data: Query):
@@ -133,7 +135,14 @@ def submit_query(data: Query):
     queries.append(record)
     save_queries(queries)
 
-    llm_response = support_agent(data.query_text, data.customer_name)
+    try:
+        llm_response = support_agent(data.query_text, data.customer_name)
+        draft_status = "generated"
+        llm_error = False
+    except Exception:
+        llm_response = fallback_agent_result(data.query_text)
+        draft_status = "fallback"
+        llm_error = True
 
     drafts = load_drafts()
     drafts.append({
@@ -143,6 +152,8 @@ def submit_query(data: Query):
         "source_ref": llm_response.sources,
         "confidence": llm_response.confidence,
         "confidence_level": llm_response.confidence_level,
+        "draft_status": draft_status,
+        "llm_error": llm_error,
         "created_at": datetime.now(timezone.utc).isoformat(),
     })
 
@@ -323,6 +334,8 @@ def get_query_draft(id: str):
             "source_ref": draft.get("source_ref") or [],
             "confidence": draft.get("confidence", 0.0),
             "confidence_level": draft.get("confidence_level", "low"),
+            "draft_status": draft.get("draft_status", "generated"),
+            "llm_error": draft.get("llm_error", False),
         },
     )
 
